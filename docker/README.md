@@ -38,6 +38,8 @@ db-init -> imports OpsCloud SQL and Quartz schema into mysql
 | `docker/app/entrypoint.sh` | 初始化目录权限并降权启动 Java |
 | `docker/db-init/Dockerfile` | MySQL 客户端和经过校验的 4.6.0 SQL |
 | `docker/db-init/init-db.sh` | 空库保护、业务 SQL、Quartz 和完成标记 |
+| `docker/db-init/sanitize-sql-dump.sh` | 删除单机初始化不需要的 binlog/GTID 复制元数据 |
+| `docker/db-init/opscloud-4.6.0-compat.sql` | 补齐 4.6.0 代码需要但官方 SQL 缺少的字段 |
 | `docker/db-init/quartz-tables.sql` | 与 `qrtz_` 配置匹配的 Quartz 2.3.2 表 |
 
 ## 资源要求
@@ -104,9 +106,10 @@ docker compose up -d --build
 2. 等待二者健康检查通过。
 3. `db-init` 检查数据库必须为空。
 4. 导入 OpsCloud 4.6.0 业务 SQL。
-5. 创建缺失的 Quartz 2.3.2 `qrtz_` 表。
-6. 写入 `_opscloud_compose_init` 完成标记。
-7. `db-init` 成功退出后启动应用。
+5. 应用 4.6.0 schema 兼容 DDL。
+6. 创建缺失的 Quartz 2.3.2 `qrtz_` 表。
+7. 写入 `_opscloud_compose_init` 完成标记。
+8. `db-init` 成功退出后启动应用。
 
 ### 3. 查看状态
 
@@ -151,7 +154,7 @@ MySQL 和 Redis 只在 `opscloud` bridge 网络内可达，减少数据库和缓
 SHA-256: 679f3617a81f485c3e18587b96dc57aad88bbf0bdb125f6419f331522e477ed2
 ```
 
-官方 4.6.0 SQL 没有 `qrtz_` 表，而生产代码启用了 JDBC Quartz 集群，因此 Compose 额外安装与 Spring Boot 3.2.5 管理版本一致的 Quartz 2.3.2 schema。
+官方 4.6.0 SQL 没有 `qrtz_` 表，并且导出后代码又增加了 `instance.version`。Compose 会清除 dump 中仅用于复制恢复的高权限元数据、补齐兼容字段，再安装与 Spring Boot 3.2.5 管理版本一致的 Quartz 2.3.2 schema。
 
 如果首次导入中途失败，数据库可能已有部分表但没有完成标记。修复网络或 SQL 问题后，不要强行跳过保护：
 

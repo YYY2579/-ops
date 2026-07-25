@@ -39,6 +39,7 @@
 - `docker/app/entrypoint.sh`
 - `docker/db-init/Dockerfile`
 - `docker/db-init/init-db.sh`
+- `docker/db-init/opscloud-4.6.0-compat.sql`
 - `docker/db-init/quartz-tables.sql`
 
 填写 `.env` 后，可以执行：
@@ -326,7 +327,7 @@ SHOW TABLES LIKE 'qrtz\_%';
 SHOW TABLES LIKE 'shedlock';
 ```
 
-已核对的官方 4.6.0 SQL 包含 `shedlock`，但不包含任何 `qrtz_` 表。Compose 会额外安装与 Spring Boot 3.2.5 管理版本一致的 Quartz 2.3.2 MySQL schema，并把表名统一为小写以匹配 `quartz.properties`。手工部署必须执行同等补表操作，不能只导入官方业务 SQL 后直接启动生产调度。
+已核对的官方 4.6.0 SQL 包含 `shedlock`，但不包含任何 `qrtz_` 表。Compose 会额外安装与 Spring Boot 3.2.5 管理版本一致的 Quartz 2.3.2 MySQL schema；表名使用 `quartz.properties` 配置的小写前缀和 Quartz 固定大写名称，例如 `qrtz_TRIGGERS` 与 `qrtz_LOCKS`。手工部署必须执行同等补表操作，不能只导入官方业务 SQL 后直接启动生产调度。
 
 ### 5.4 数据库连接模板
 

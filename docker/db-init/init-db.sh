@@ -68,6 +68,9 @@ fi
 echo "Importing OpsCloud 4.6.0 business schema..."
 mysql_cmd --binary-mode=1 < /opt/opscloud/opscloud4-github.sql
 
+echo "Applying OpsCloud 4.6.0 schema compatibility..."
+mysql_cmd < /opt/opscloud/opscloud-4.6.0-compat.sql
+
 echo "Installing Quartz 2.3.2 tables..."
 mysql_cmd < /opt/opscloud/quartz-tables.sql
 
