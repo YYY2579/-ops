@@ -139,6 +139,8 @@ SSH: SERVER_IP:2222
 
 MySQL 和 Redis 只在 `opscloud` bridge 网络内可达，减少数据库和缓存被误暴露的风险。应用仍可通过默认 bridge 网络访问外部 Jenkins、Kubernetes、GitLab 和云 API。
 
+MySQL 使用 `explicit_defaults_for_timestamp=OFF` 兼容 OpsCloud 4 的旧 Mapper 行为。部分 Mapper 会显式向带 `DEFAULT CURRENT_TIMESTAMP` 的非空时间戳列写入 `NULL`；MySQL 8 默认模式会拒绝该写入，并导致登录后的审计请求失败。
+
 ## 数据库初始化保护
 
 初始化流程具备以下保护：

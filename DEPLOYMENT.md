@@ -27,6 +27,8 @@
 
 > 重要：README 的 Spring Boot 徽章和看云文档中的 JDK 17、Spring Boot 3.0、4.2/4.4 启动参数已经落后。部署 4.6.0 时应以本仓库 POM 和配置文件为准。
 
+Compose 会为 MySQL 设置 `explicit_defaults_for_timestamp=OFF`。这是 OpsCloud 4 旧版全字段 Mapper 与 MySQL 8 的必要兼容项：Mapper 会显式传入空时间戳，而业务表依赖 MySQL 将其转换为当前时间。删除该参数会使登录后的 `audit_api` 写入失败。
+
 ## 1. 先看结论
 
 ### 1.1 当前有没有 Docker Compose 一键启动
