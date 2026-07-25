@@ -22,8 +22,11 @@ RUN git init /src \
 
 WORKDIR /src
 
+COPY docker/web/normalize-package-lock.js /usr/local/bin/normalize-package-lock.js
+
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --no-audit --no-fund
+    node /usr/local/bin/normalize-package-lock.js package-lock.json \
+    && npm ci --registry=https://registry.npmjs.org --no-audit --no-fund
 
 RUN NODE_OPTIONS="--max_old_space_size=${WEB_BUILD_MAX_OLD_SPACE_SIZE}" \
     ./node_modules/.bin/vue-cli-service build --mode prod
