@@ -1,0 +1,128 @@
+name: opscloud4
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-opscloud4-prod}
+      MYSQL_USER: ${MYSQL_USER:-opscloud4}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      TZ: ${TZ:-Asia/Shanghai}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --innodb-buffer-pool-size=${MYSQL_INNODB_BUFFER_POOL_SIZE:-384M}
+      - --max-connections=${MYSQL_MAX_CONNECTIONS:-100}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h 127.0.0.1 -uroot -p"$${MYSQL_ROOT_PASSWORD}" --silent
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - opscloud
+
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+    command:
+      - sh
+      - -ec
+      - >-
+        exec redis-server
+        --appendonly yes
+        --requirepass "$${REDIS_PASSWORD}"
+        --maxmemory "${REDIS_MAXMEMORY:-256mb}"
+        --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli --no-auth-warning -a "$${REDIS_PASSWORD}" ping | grep -q PONG
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - opscloud
+
+  db-init:
+    image: opscloud4-db-init:${OPSCLOUD_IMAGE_TAG:-4.6.0-local}
+    build:
+      context: ./docker/db-init
+      dockerfile: Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-opscloud4-prod}
+      MYSQL_USER: ${MYSQL_USER:-opscloud4}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      OPSCLOUD_SQL_SHA256: 679f3617a81f485c3e18587b96dc57aad88bbf0bdb125f6419f331522e477ed2
+    restart: "no"
+    networks:
+      - opscloud
+
+  app:
+    image: opscloud4:${OPSCLOUD_IMAGE_TAG:-4.6.0-local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        OPSCLOUD_VERSION: "4.6.0"
+        OPSCLOUD_WEB_REPOSITORY: ${OPSCLOUD_WEB_REPOSITORY:-https://github.com/ixrjog/opscloud4-web.git}
+        OPSCLOUD_WEB_REF: ${OPSCLOUD_WEB_REF:-b1332568cf203578b12468d94e4e0b5b9862f792}
+        WEB_BUILD_MAX_OLD_SPACE_SIZE: ${WEB_BUILD_MAX_OLD_SPACE_SIZE:-2048}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      HOME: /var/lib/opscloud
+      TZ: ${TZ:-Asia/Shanghai}
+      JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1536m}
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-opscloud4-prod}?useUnicode=true&characterEncoding=utf8&autoReconnect=true&failOverReadOnly=false&useInformationSchema=true&tinyInt1isBit=true&nullCatalogMeansCurrent=true&serverTimezone=Asia/Shanghai&allowMultiQueries=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-opscloud4}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      JASYPT_ENCRYPTOR_PASSWORD: ${JASYPT_ENCRYPTOR_PASSWORD:?Set JASYPT_ENCRYPTOR_PASSWORD in .env}
+      SERVER_PORT: 8080
+      SSH_SHELL_PORT: 2222
+    ports:
+      - "${OPSCLOUD_HTTP_PORT:-8080}:8080"
+      - "${OPSCLOUD_SSH_PORT:-2222}:2222"
+    volumes:
+      - app_logs:/var/lib/opscloud/logs
+      - app_data:/var/lib/opscloud/opscloud-data
+    stop_grace_period: 75s
+    init: true
+    restart: unless-stopped
+    networks:
+      - opscloud
+
+networks:
+  opscloud:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
+  app_logs:
+  app_data:
