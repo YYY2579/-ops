@@ -128,7 +128,7 @@
                     <exclude>application-github.yml</exclude>
                     <exclude>application-pre.yml</exclude>
                     <exclude>application-prod.yml</exclude>
-                    <exclude>static/fonts/**</exclude>
+                    <exclude>static/**</exclude>
                 </excludes>
             </resource>
             <resource>
@@ -143,9 +143,7 @@
                 <filtering>false</filtering>
                 <directory>src/main/resources</directory>
                 <includes>
-                    <include>static/fonts/*.ttf</include>
-                    <include>static/fonts/*.woff</include>
-                    <include>static/fonts/*.woff2</include>
+                    <include>static/**</include>
                 </includes>
             </resource>
         </resources>
